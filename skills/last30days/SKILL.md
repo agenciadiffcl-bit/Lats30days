@@ -3,7 +3,7 @@ name: last30days
 version: "3.1.1"
 description: "Research what people actually say about any topic in the last 30 days. Pulls posts and engagement from Reddit, X, YouTube, TikTok, Hacker News, Polymarket, GitHub, and the web."
 argument-hint: 'last30days nvidia earnings reaction | last30days AI video tools | last30days what users want in react'
-allowed-tools: Bash, Read, Write, AskUserQuestion, WebSearch
+allowed-tools: Bash, Read, Write, AskUserQuestion, WebSearch, mcp__exa__web_search_exa, mcp__exa__crawling_exa, mcp__firecrawl__firecrawl_scrape, mcp__firecrawl__firecrawl_crawl
 homepage: https://github.com/mvanhorn/last30days-skill
 repository: https://github.com/mvanhorn/last30days-skill
 author: mvanhorn
@@ -1024,6 +1024,36 @@ This ensures anyone reviewing the raw file sees ALL data that fed into the synth
 
 ---
 
+## Step 2b: Deep Fetch Top Web Results
+
+After Step 2 (WebSearch) completes, fetch full article content for the top web URLs using Firecrawl MCP.
+
+**Skip this step entirely if `--no-native-web` was passed.**
+
+**Fetch count by depth:**
+- `--quick`: fetch top **3** URLs
+- default: fetch top **5** URLs
+- `--deep`: fetch top **8** URLs
+
+**URL selection:**
+1. Collect all URLs returned by Step 2 in the order they were returned
+2. Remove any URLs from excluded domains: `reddit.com`, `x.com`, `twitter.com` (already covered by the script)
+3. Take the top N URLs per depth profile above
+4. If no eligible URLs remain after domain exclusion, skip the fetch phase and proceed to synthesis
+
+**Fetch execution:**
+- Call `mcp__firecrawl__firecrawl_scrape` for each selected URL
+- Run fetches in parallel where possible
+- Truncate each fetched markdown response to **1500 characters** before passing to synthesis
+- If Firecrawl returns an error or times out for any URL: skip that URL silently, do not block synthesis
+
+**In synthesis:**
+- Firecrawl-enriched articles count as web sources — no separate output section
+- Treat Firecrawl-enriched articles as higher quality than snippet-only WebSearch results (they have full content, not just a teaser) — rank them above snippet-only sources but still below Reddit/X/YouTube which have engagement signals
+- Source domain names from enriched articles appear on the `🌐 Web:` stats line as normal
+
+---
+
 ## Judge Agent: Synthesize All Sources
 
 ### v3 Cluster-First Output
@@ -1647,6 +1677,7 @@ Want another prompt? Just tell me what you're creating next.
 - Runs `yt-dlp` locally for YouTube search and transcript extraction (no API key, public data)
 - Sends search queries to ScrapeCreators API (`api.scrapecreators.com`) for TikTok and Instagram search, transcript/caption extraction (PAYG after 10,000 free API calls)
 - Optionally sends search queries to Brave Search API, Parallel AI API, or OpenRouter API for web search
+- Fetches full article content via Firecrawl MCP (`api.firecrawl.dev`) for top web results — no API key required, no user data sent
 - Fetches public Reddit thread data from `reddit.com` for engagement metrics
 - Stores research findings in local SQLite database (watchlist mode only)
 - Saves research briefings as .md files to `LAST30DAYS_MEMORY_DIR` (defaults to `~/Documents/Last30Days`)
